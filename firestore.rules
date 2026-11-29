@@ -1,6 +1,5 @@
 rules_version = '2';
 // Repose Cafe POS — only the cafe's own signed-in account can read or write.
-// Replace staff@reposecafe.com with the cafe login email before publishing these rules in the Firebase console.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isCafe() {
