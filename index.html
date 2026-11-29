@@ -954,6 +954,31 @@ function confirmDeleteVoided(orders, ctx){
   };
 }
 
+async function backupAll(btn){
+  if (!FS){ toast("The database isn't connected"); return; }
+  btn.disabled=true; btn.textContent="Collecting…";
+  try{
+    const config={};
+    for (const k of ["menu","settings","security","sound"]){ const sn=await FS.doc("config/"+k).get(); if (sn.exists) config[k]=sn.data(); }
+    const tickets=(await FS.collection("tickets").get()).docs.map(d=>d.data());
+    const days={}; let n=0;
+    for (let d=new Date("2026-10-20T12:00:00"); dayKey(d)<=dayKey(); d.setDate(d.getDate()+1)){
+      const k=dayKey(d); btn.textContent="Collecting "+k+"…";
+      const q=await FS.collection("days/"+k+"/orders").get();
+      if (q.docs.length){ days[k]=q.docs.map(x=>x.data()); n+=q.docs.length; }
+    }
+    const json=JSON.stringify({format:"repose-pos-export", version:1, source:"firebase", exportedAt:Date.now(), config, tickets, days});
+    const name=`repose-pos-backup-${dayKey()}.json`, file=new File([json], name, {type:"application/json"});
+    let shared=false;
+    if (navigator.canShare && navigator.canShare({files:[file]}) && /iPhone|iPad|Android/i.test(navigator.userAgent)){
+      try{ await navigator.share({files:[file], title:name}); shared=true; }catch(e){ if(e && e.name==="AbortError"){ toast("Backup cancelled"); return; } }
+    }
+    if (!shared){ const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},2000); }
+    try{ localStorage.setItem("posLastBackup", String(Date.now())); }catch(e){}
+    toast(`Backup saved: ${n} orders`, 4000); render();
+  }catch(e){ toast(navigator.onLine ? "Backup didn't finish. Try again." : "Connect to the internet to make a full backup.", 4000); }
+  finally{ btn.disabled=false; btn.textContent="Save backup file"; }
+}
 async function importData(data){
   if (!data || data.format!=="repose-pos-export" || !FS){ toast("That file isn't a POS export"); return; }
   const days=Object.keys(data.days||{}).sort(), nOrders=days.reduce((a,k)=>a+data.days[k].length,0);
@@ -1216,9 +1241,14 @@ function renderSettings(){
       <p class="help" style="margin:4px 0 10px">Signed in as <b>${esc(S.authUser||"—")}</b>. To install it like an app, open this page in Safari or Chrome and choose <b>Add to Home Screen</b>.</p>
       <button class="btn sm" data-signout>Sign out of this device</button>
     </div>
+    <div class="card" style="margin-top:12px">
+      <div style="font-weight:600">Backup</div>
+      <p class="help" style="margin:4px 0 10px">Saves one file with every order, the menu, settings, open tables and the sound. Keep it in Files or on your Mac. It can be loaded back with the box below. ${(()=>{ let t=null; try{ t=+localStorage.getItem("posLastBackup")||null; }catch(e){} if(!t) return "<b>No backup saved on this device yet.</b>"; const d=Math.floor((Date.now()-t)/86400000); return `Last backup from this device: <b>${d===0?"today":d===1?"yesterday":d+" days ago"}</b>.`; })()}</p>
+      <button class="btn sm primary" data-backup>Save backup file</button>
+    </div>
     ${ro?"":`<div class="card" style="margin-top:12px">
-      <div style="font-weight:600">Move data from the old POS</div>
-      <p class="help" style="margin:4px 0 10px">Pick the export file saved from the old POS (Settings → Export all data). Orders, menu, settings, open tickets and the sound are copied in. Running it twice is safe: the same orders are overwritten, not doubled.</p>
+      <div style="font-weight:600">Load a backup or old POS export</div>
+      <p class="help" style="margin:4px 0 10px">Pick a backup file from this POS, or the export file from the old POS. Orders, menu, settings, open tickets and the sound are copied in. Loading the same file twice is safe: orders are overwritten, not doubled.</p>
       <input id="impFile" type="file" accept="application/json,.json" class="input">
     </div>`}
   </div>`;
@@ -1228,6 +1258,7 @@ function renderSettings(){
     modal.querySelector("[data-no]").onclick=closeModal;
     modal.querySelector("[data-yes]").onclick=async ()=>{ try{ await firebase.auth().signOut(); }catch(e){} location.reload(); };
   };
+  const bk=main.querySelector("[data-backup]"); if(bk) bk.onclick=()=>backupAll(bk);
   const imp=$("impFile"); if(imp) imp.onchange=()=>{ const f=imp.files&&imp.files[0]; if(!f) return;
     const rd=new FileReader(); rd.onload=()=>{ let data; try{ data=JSON.parse(rd.result); }catch(e){ toast("That file isn't a POS export"); return; } importData(data); }; rd.readAsText(f); };
   main.querySelectorAll("[data-snd]").forEach(b=>b.onclick=()=>{
