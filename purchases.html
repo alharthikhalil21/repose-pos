@@ -579,8 +579,8 @@ function changed(msg){
   if(msg!=='Undone'&&!readOnly&&artifact){const prev=JSON.parse(lastGood),lines=describe(prev,S);
     if(!lines.length){render();return}
     render();
-    askConfirm(lines,()=>{S.log.push({id:id(),at:new Date().toISOString(),by:me,what:lines});if(S.log.length>300)S.log.splice(0,S.log.length-300);commit(msg)},
-      ()=>{const o=JSON.parse(lastGood);Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,o);render();toast('Cancelled. Nothing changed')});
+    // Saved straight away (no confirm box); the signed-in owner is recorded in Recent edits and Undo stays available.
+    S.log.push({id:id(),at:new Date().toISOString(),by:me||'Someone',what:lines});if(S.log.length>300)S.log.splice(0,S.log.length-300);commit(msg);
     return}
   if(msg==='Undone'&&!readOnly&&artifact){const lines=describe(JSON.parse(lastGood),S);if(lines.length)S.log.push({id:id(),at:new Date().toISOString(),by:me||'Someone',what:['Undo: '+lines.join('; ')]})}
   commit(msg)}
