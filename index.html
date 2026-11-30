@@ -630,7 +630,7 @@ function renderQueue(){
       const n=(tk.lines||[]).reduce((s,l)=>s+l.qty,0);
       return `<div class="qcard tabcard">
         <button class="tabopen" data-open="${tk.id}"><span class="qhead"><b>${esc(tk.label)}</b><span class="num" style="font-weight:600">${fmt(tt.total)} OMR</span></span>
-          <span class="qmeta"><span>${n} item${n===1?"":"s"}</span><span class="pill ${tk.prep==="done"?"cash":"unpaid"}">${tk.prep==="done"?"SERVED":"PREPARING"}</span></span></button>
+          <span class="qmeta"><span class="num">🕒 ${clk(tk.createdAt)}</span><span>${n} item${n===1?"":"s"}</span><span class="pill ${tk.prep==="done"?"cash":"unpaid"}">${tk.prep==="done"?"SERVED":"PREPARING"}</span></span></button>
         ${S.canWrite?`<div class="row" style="flex-wrap:nowrap"><button class="btn sm danger" data-cancel="${tk.id}" aria-label="Cancel ticket">×</button><button class="btn sm" data-open="${tk.id}">Edit</button><button class="btn sm accent block" data-chargetk="${tk.id}">Charge</button></div>`:""}
       </div>`;}).join("")}</div>` : "";
   main.innerHTML=`<div class="view">
@@ -641,7 +641,7 @@ function renderQueue(){
     ${list.length?`<div class="queue">${list.map(q=>{ const m=Math.floor((now-q.ts)/60000);
       return `<div class="qcard ${m>=10?"late":""}">
         <div class="qhead"><b>${esc(q.label||("#"+q.num))}</b><span class="timer num" data-since="${q.ts}">${fmtDur(now-q.ts)}</span></div>
-        <div class="qmeta">${q.num?`<span class="num">#${q.num}</span>`:""}<span class="pill ${q.paid?"cash":"unpaid"}">${q.paid?"PAID":"UNPAID"}</span></div>
+        <div class="qmeta"><span class="num">🕒 ${clk(q.ts)}</span>${q.num?`<span class="num">#${q.num}</span>`:""}<span class="pill ${q.paid?"cash":"unpaid"}">${q.paid?"PAID":"UNPAID"}</span></div>
         <ul class="qitems">${q.items.map(i=>`<li><span class="q num">${i.qty}×</span><span>${esc(i.name)}${i.note?`<span class="qnote">${esc(i.note)}</span>`:""}</span></li>`).join("")}</ul>
         <div class="row" style="flex-wrap:nowrap">${!q.paid&&S.canWrite?`<button class="btn sm" data-open="${q.id}">Edit</button>`:""}<button class="btn primary block sm" data-done="${q.kind}:${q.id}" ${S.canWrite?"":"disabled"}>Done</button></div>
       </div>`;}).join("")}</div>`
@@ -854,6 +854,12 @@ function saveErr(e){
   return "Not saved. Check the internet and try again.";
 }
 
+// ---------- clock times ----------
+function clk(t){ return new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
+function takenAt(o){ return o.startedAt||o.ts; }
+function timesHtml(o){ const t=takenAt(o), late=o.ts-t>=60000;
+  return late ? `Taken ${clk(t)} · paid ${clk(o.ts)}` : clk(t); }
+
 // ---------- receipt ----------
 function receiptText(o){
   const s=S.settings, d=new Date(o.ts);
@@ -926,7 +932,7 @@ function renderOrders(){
     <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><div style="font-weight:600;font-size:17px">${new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div><div class="help">${paid.length} sales · <span class="num">${fmt(sum)}</span> OMR${ps.n?` · avg prep <b class="num">${fmtDur(ps.avg)}</b>`:""}</div></div>${voidList.length&&S.canWrite?`<button class="btn sm danger" data-clearvoid>Delete voided (${voidList.length})</button>`:""}</div>
     ${list.length?`<div class="orders">${list.map(o=>`<button class="ord" data-o="${o.id}">
       <span class="no num">#${o.num}${o.label?`<div style="font-size:11px;font-weight:500;color:var(--ink-2);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.label)}</div>`:""}</span>
-      <span style="min-width:0"><span class="what">${esc(o.items.map(i=>i.qty+"× "+i.name).join(", "))}</span><span style="font-size:12px;color:var(--ink-2)" class="num">${new Date(o.ts).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span> <span class="pill ${o.status==="void"?"void":o.payment}">${o.status==="void"?"VOID":o.payment.toUpperCase()}</span>${o.status==="void"?"":prepMs(o)!=null?` <span class="prepchip num">⏱ ${fmtDur(prepMs(o))}</span>`:o.prep&&o.prep!=="done"?` <span class="prepchip wait">making…</span>`:""}</span>
+      <span style="min-width:0"><span class="what">${esc(o.items.map(i=>i.qty+"× "+i.name).join(", "))}</span><span style="font-size:12px;color:var(--ink-2)" class="num">${timesHtml(o)}</span> <span class="pill ${o.status==="void"?"void":o.payment}">${o.status==="void"?"VOID":o.payment.toUpperCase()}</span>${o.status==="void"?"":prepMs(o)!=null?` <span class="prepchip num">⏱ ${fmtDur(prepMs(o))}</span>`:o.prep&&o.prep!=="done"?` <span class="prepchip wait">making…</span>`:""}</span>
       <span class="amt num" style="${o.status==="void"?"text-decoration:line-through;color:var(--ink-2)":""}">${fmt(o.total)}</span></button>`).join("")}</div>`
       :`<div class="empty">No sales yet today. Completed orders appear here, and you can open any one to resend the receipt or void it.</div>`}
   </div>`;
@@ -1142,7 +1148,7 @@ function renderReports(){
         </table></div></div></div>`; })()
       : `<div class="sec"><h3>Orders · tap one to view, edit or void</h3><div class="orders">${[...all].sort((a,b)=>b.ts-a.ts).map(o=>`<button class="ord" data-ro="${o.id}">
           <span class="no num">#${o.num}${o.label?`<div style="font-size:11px;font-weight:500;color:var(--ink-2);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.label)}</div>`:""}</span>
-          <span style="min-width:0"><span class="what">${esc(o.items.map(i=>i.qty+"× "+i.name).join(", "))}</span><span style="font-size:12px;color:var(--ink-2)" class="num">${new Date(o.ts).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span> <span class="pill ${o.status==="void"?"void":o.payment}">${o.status==="void"?"VOID":o.payment.toUpperCase()}</span>${o.editedAt?` <span class="prepchip">edited</span>`:""}</span>
+          <span style="min-width:0"><span class="what">${esc(o.items.map(i=>i.qty+"× "+i.name).join(", "))}</span><span style="font-size:12px;color:var(--ink-2)" class="num">${timesHtml(o)}</span> <span class="pill ${o.status==="void"?"void":o.payment}">${o.status==="void"?"VOID":o.payment.toUpperCase()}</span>${o.editedAt?` <span class="prepchip">edited</span>`:""}</span>
           <span class="amt num" style="${o.status==="void"?"text-decoration:line-through;color:var(--ink-2)":""}">${fmt(o.total)}</span></button>`).join("")}</div></div>`}`
       : `<div class="empty">No sales ${R.range==="day"?"on this day":"in this period"}.</div>`;
   }
