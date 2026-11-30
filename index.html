@@ -259,6 +259,7 @@ select.input{appearance:auto}
     <button role="tab" data-v="reports" aria-selected="false">Reports</button>
     <button role="tab" data-v="menu" aria-selected="false">Menu</button>
     <button role="tab" data-v="settings" aria-selected="false">Settings</button>
+    <button role="tab" data-v="purchases" aria-selected="false" class="locked">Purchases</button>
   </nav>
   <div id="banner" class="banner" hidden></div>
   <main id="main"></main>
@@ -339,6 +340,7 @@ async function hashPin(pin, salt){
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 function goTo(v){
+  if (v==="purchases"){ location.href="purchases.html"; return; }
   if (BACK_OFFICE.has(v) && S.db && !S.secLoaded) { toast("Still loading, try again in a second"); return; }
   if (BACK_OFFICE.has(v) && isLocked()) { askPin(()=>goTo(v)); return; }
   S.view=v; touch();
@@ -380,7 +382,7 @@ function lockNow(){
 function updateLockBtn(){
   const b=$("lockBtn"); if(!b) return;
   b.hidden = !(S.sec && S.sec.hash && S.unlocked);
-  [...$("tabs").children].forEach(x=>x.classList.toggle("locked", BACK_OFFICE.has(x.dataset.v) && isLocked()));
+  [...$("tabs").children].forEach(x=>x.classList.toggle("locked", x.dataset.v==="purchases" || (BACK_OFFICE.has(x.dataset.v) && isLocked())));
 }
 let lastTouch=Date.now();
 function touch(){ lastTouch=Date.now(); }
@@ -999,6 +1001,7 @@ async function importData(data){
         const b=FS.batch(); writes.slice(i,i+400).forEach(([ref,v])=>b.set(ref,v)); await b.commit();
         toast(`Copying… ${Math.min(i+400,writes.length)} of ${writes.length}`, 8000);
       }
+      days.forEach(k=>{ delete sumCache[k]; writeSummary(k, data.days[k]); });
       closeModal(); toast(`Done: ${nOrders} orders copied`, 5000); render();
     }catch(err){ closeModal(); toast("Copy stopped: "+saveErr(err), 6000); }
   };
@@ -1078,6 +1081,7 @@ async function loadReport(){
     } else days.forEach(k=>orders.push(...(local.orders[k]||[])));
   }catch(e){ if(S.report.reqKey!==reqKey) return; S.report.loading=false; S.report.data={error:true}; if(S.view==="reports") render(); return; }
   if (S.report.reqKey!==reqKey) return;
+  days.forEach(k=>{ if(k!==S.todayKey) writeSummary(k, orders.filter(o=>o.day===k)); });
   S.report.loading=false; S.report.data={orders,days}; if(S.view==="reports" && !(modal.dataset.kind==="editsale")) render();
 }
 function renderReports(){
@@ -1320,6 +1324,7 @@ function watchToday(){
   S.todayKey=dayKey();
   unsubToday = S.db.collection("days/"+S.todayKey+"/orders").onSnapshot(snap=>{
     S.today = snap.docs.map(d=>d.data());
+    writeSummary(S.todayKey, S.today);
     if (snap.metadata) setStatus(snap.metadata.fromCache && !navigator.onLine ? "off":"on", snap.metadata.fromCache && !navigator.onLine ? "Offline · saving on this phone" : "Live");
     { const m=S.today.reduce((x,o)=>Math.max(x,o.num||0),0); if(!S.maxNum||S.maxNum.day!==S.todayKey||m>S.maxNum.n) S.maxNum={day:S.todayKey,n:Math.max(m,S.maxNum&&S.maxNum.day===S.todayKey?S.maxNum.n:0)}; }
     if (S.view==="orders" || S.view==="queue") render(); else updateQueueCount();
@@ -1336,6 +1341,27 @@ render();
       defaultBuf = await new Promise((res,rej)=>{ const pr=actx.decodeAudioData(u8.buffer,res,rej); if(pr&&pr.then) pr.then(res,rej); }); }
   }catch{ defaultBuf=null; }
 })();
+// ---------- daily totals for the Purchases page (daySummary/{date}) ----------
+const sumCache={};
+function writeSummary(day, orders){
+  if (!S.db || !day || !orders || !orders.length) return;
+  const p=orders.filter(o=>o.status!=="void"), sum=f=>p.filter(f).reduce((a,o)=>a+(o.total||0),0);
+  const sm={date:day, total:sum(()=>true)/1000, cash:sum(o=>o.payment==="cash")/1000, card:sum(o=>o.payment==="card")/1000,
+    orders:p.length, cups:p.reduce((a,o)=>a+(o.items||[]).reduce((b,i)=>b+(i.qty||0),0),0)};
+  const key=JSON.stringify(sm); if (sumCache[day]===key) return; sumCache[day]=key;
+  S.db.doc("daySummary/"+day).set({...sm, updatedAt:Date.now()});
+}
+async function backfillSummaries(){
+  try{ if (localStorage.getItem("posSumV1")===dayKey()) return; }catch(e){}
+  try{
+    for (let d=new Date("2026-10-20T12:00:00"); dayKey(d)<dayKey(); d.setDate(d.getDate()+1)){
+      const k=dayKey(d), q=await S.db.collection("days/"+k+"/orders").get();
+      writeSummary(k, q.docs.map(x=>x.data()));
+    }
+    try{ localStorage.setItem("posSumV1", dayKey()); }catch(e){}
+  }catch(e){}
+}
+
 // ---------- Firebase (cafe's own database) ----------
 // Writes resolve as soon as they are saved on this phone; Firestore sends them to the server when the internet is back.
 function makeDB(fs){
@@ -1404,6 +1430,7 @@ function startData(db){
     if (isLocked() && BACK_OFFICE.has(S.view)) goTo("order");
   }, ()=>{});
   watchToday();
+  setTimeout(backfillSummaries, 8000);
 }
 window.__repose = { importData: (...a)=>importData(...a) };
 })();

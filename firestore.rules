@@ -1,13 +1,20 @@
 rules_version = '2';
-// Repose Cafe POS — only the cafe's own signed-in account can read or write.
+// Repose Cafe POS
+// - Staff login (cafe phone) and owners: the POS data.
+// - Owners only: the Purchases sheet.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isCafe() {
-      return request.auth != null
-        && request.auth.token.email == "staff@reposecafe.com";
+    function signedEmail() {
+      return request.auth != null ? request.auth.token.email : "";
     }
-    match /{document=**} {
-      allow read, write: if isCafe();
-    }
+    function isCafe()  { return signedEmail() == "staff@reposecafe.com"; }
+    function isOwner() { return signedEmail() in ["khalil@reposecafe.com", "aljulanda@reposecafe.com"]; }
+    function isTeam()  { return isCafe() || isOwner(); }
+
+    match /config/{doc}                 { allow read, write: if isTeam(); }
+    match /tickets/{doc}                { allow read, write: if isTeam(); }
+    match /days/{day}/orders/{order}    { allow read, write: if isTeam(); }
+    match /daySummary/{day}             { allow read, write: if isTeam(); }
+    match /purchases/{doc}              { allow read, write: if isOwner(); }
   }
 }
