@@ -24,6 +24,8 @@
 .ppbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;max-width:760px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));font-size:13px;color:var(--muted)}
 .ppbar a{color:var(--accent);font-weight:600;text-decoration:none}
 .ppbar .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+/* The signed-in owner is recorded automatically, so the confirm box no longer asks who is making the change */
+#confirm .cf-who{display:none!important}
 </style>
 </head>
 <body>
