@@ -237,6 +237,51 @@ select.input{appearance:auto}
 .addnote{font-size:12px;color:var(--brand);margin-top:2px}
 .linkbtn{border:0;background:none;color:var(--bad);font-size:13px;font-weight:500;padding:4px 2px 8px;text-decoration:underline;text-underline-offset:3px}
 .qnote{display:block;font-size:13px;color:var(--berry);font-weight:500}
+
+/* ---------- Responsive: adapts smoothly from small phones to big screens ---------- */
+/* Menu grid: always at least 2 columns on phones, more as the window grows */
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,calc((100% - 8px)/2)),1fr))}
+/* Cart column grows a little with the window instead of a fixed 360px */
+.cart{width:clamp(300px,30vw,420px)}
+.cartbtns{flex-wrap:wrap}
+.cartbtns .btn{white-space:nowrap}
+.cartbtns .btn.sm{flex:1 0 auto;padding-block:13px}
+.cartbtns [data-pay]{flex:3 1 180px;width:auto}
+main>*{min-width:0}
+/* Segmented buttons (Reports ranges, VAT…) wrap onto two rows instead of overlapping */
+.seg.wrapseg{grid-template-columns:repeat(auto-fit,minmax(min(78px,100%),1fr))}
+.seg button{min-width:0}.seg.wrapseg button{white-space:nowrap}
+/* Queue and open-table cards */
+.queue{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.qhead b{min-width:0;overflow-wrap:anywhere}
+.qhead>span{white-space:nowrap;flex:none}
+/* Lists and forms don't stretch edge to edge on wide screens; they stay centred */
+main[data-view="orders"] .view>*,main[data-view="reports"] .view>*,main[data-view="menu"] .view>*{max-width:980px;margin-inline:auto}
+main[data-view="settings"] .view{margin-inline:auto}
+/* Very small phones */
+@media (max-width:360px){
+  .brand b{font-size:16px} .brand span{display:none}
+  nav.tabs button{padding:8px 10px}
+  .ord{gap:8px;padding:10px}
+}
+/* Menu editor on small phones: full-width name, then Arabic name · price · buttons */
+@media (max-width:420px){
+  .ed-item{grid-template-columns:minmax(0,1fr) 76px auto;margin-bottom:12px}
+  .ed-item [data-f="name"]{grid-column:1/-1}
+  .ed-item .ar-in{grid-column:auto;grid-row:auto}
+}
+/* Phones turned sideways (short screens): slimmer header and tabs, cart beside the menu */
+@media (max-height:520px) and (orientation:landscape){
+  header.top{padding-block:5px} .mark{width:32px;height:32px} .brand span{display:none} .themebtn{width:32px;height:32px}
+  nav.tabs{padding-block:4px} nav.tabs button{padding:6px 10px}
+  .view{padding-block:10px 40px} .menu-col{padding-top:8px}
+  .sheet{max-height:96%}
+}
+@media (min-width:640px) and (max-height:520px) and (orientation:landscape){
+  .menu-col{padding-bottom:24px}
+  .cart{display:flex;width:clamp(260px,38vw,340px)} .cartbar{display:none}
+  .cart-body{padding:10px 12px} .cart-foot{padding:8px 12px 10px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>try{if(localStorage.getItem("posTheme")==="light")document.documentElement.setAttribute("data-pos","light")}catch(e){}</script>
@@ -489,6 +534,7 @@ function updateCartBar(){
 
 // ---------- views ----------
 function render(){
+  main.dataset.view=S.view;
   updateCartBar(); updateQueueCount();
   if (S.view==="order") return renderOrder();
   if (S.view==="queue") return renderQueue();
@@ -537,7 +583,7 @@ function renderOrder(){
 }
 function cartButtons(){
   const t=totals(), has=S.cart.length>0;
-  return `<div class="row" style="flex-wrap:nowrap">
+  return `<div class="row cartbtns">
     <button class="btn sm" data-clear ${has||S.heldId?"":"disabled"}>${S.heldId?"Close":"Clear"}</button>
     <button class="btn sm accent" data-hold ${has&&S.canWrite?"":"disabled"}>${S.heldId?"Save":"Pay later"}</button>
     <button class="btn primary block" data-pay ${has&&S.canWrite?"":"disabled"}>Charge ${fmt(t.total)} OMR</button></div>`;
@@ -1092,7 +1138,7 @@ async function loadReport(){
 }
 function renderReports(){
   const R=S.report;
-  const seg=`<div class="seg" style="margin-bottom:10px">${Object.entries(RANGES).map(([k,v])=>`<button data-r="${k}" aria-pressed="${R.range===k}">${v[0]}</button>`).join("")}</div>`;
+  const seg=`<div class="seg wrapseg" style="margin-bottom:10px">${Object.entries(RANGES).map(([k,v])=>`<button data-r="${k}" aria-pressed="${R.range===k}">${v[0]}</button>`).join("")}</div>`;
   const dk=R.day||dayKey();
   const dayLabel=new Date(dk+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const picker = R.range==="day" ? `<div class="daypick">

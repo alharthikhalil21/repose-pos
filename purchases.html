@@ -136,6 +136,17 @@ table.hist th{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppe
 table.hist td{padding:8px 6px;border-top:1px solid var(--line);font-family:var(--mono);font-variant-numeric:tabular-nums}
 table.hist .r{text-align:right}
 .payrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;background:var(--bg);font-size:14px}
+/* Responsive: header wraps on phones so the title gets the full width */
+.wrap>*{min-width:0}
+@media (max-width:560px){
+  header.brand{flex-wrap:wrap;gap:10px 12px}
+  header.brand .logo{width:52px;height:52px;border-radius:12px}
+  header.brand>div{flex:1 1 calc(100% - 70px)!important}
+  header.brand #hist-btn{margin-left:auto}
+  header.brand .ppth{margin-left:0;width:36px;height:36px}
+  .wrap{padding-block:18px 64px;gap:16px}
+}
+@media (max-width:360px){.tabs button{padding:8px 8px;font-size:14px}.wrap{padding-inline:12px}}
 @media (max-width:560px){.tabs{flex-wrap:wrap;overflow:visible;row-gap:2px}.tabs button{padding:8px 10px}.kpis{grid-template-columns:1fr 1fr}form.sales,form.costs{grid-template-columns:1fr 1fr}form.sales .btn,form.costs .btn,form.costs .wide3{grid-column:1/-1}}
 .recform{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .recform label{display:grid;gap:3px;font-size:12px;color:var(--muted);min-width:0}
